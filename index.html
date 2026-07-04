@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notre Liste de Courses Synchro</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 400px; margin: 30px auto; padding: 20px; background-color: #f5f5f5; }
+        h2 { text-align: center; color: #333; }
+        .input-container { display: flex; gap: 10px; margin-bottom: 20px; }
+        input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        button { padding: 10px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        button:hover { background-color: #218838; }
+        #btn-trier { width: 100%; background-color: #007bff; margin-bottom: 20px; }
+        #btn-trier:hover { background-color: #0069d9; }
+        ul { list-style: none; padding: 0; }
+        li { display: flex; align-items: center; padding: 10px; background-color: white; margin-bottom: 8px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+        .checked { background-color: #e9ecef; color: #adb5bd; text-decoration: line-through; }
+        .delete-btn { margin-left: auto; background-color: #dc3545; padding: 5px 10px; font-size: 12px; }
+        .delete-btn:hover { background-color: #c82333; }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+</head>
+<body>
+
+    <h2>🛒 Liste Partagée</h2>
+
+    <div class="input-container">
+        <input type="text" id="item-input" placeholder="Ajouter un article...">
+        <button onclick="ajouterArticle()">Ajouter</button>
+    </div>
+
+    <button id="btn-trier" onclick="trierListe()">🔄 Trier (Non cochés en haut)</button>
+
+    <ul id="liste-courses"></ul>
+
+    <script>
+        // 1. CONFIGURATION FIREBASE (À remplacer avec vos infos)
+        const firebaseConfig = {
+  apiKey: "AIzaSyDiyeAPc8d0pAf7U_2wFDwzryByQQEj0rA",
+  authDomain: "courses-34c45.firebaseapp.com",
+  databaseURL: "https://courses-34c45-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "courses-34c45",
+  storageBucket: "courses-34c45.firebasestorage.app",
+  messagingSenderId: "88404454662",
+  appId: "1:88404454662:web:16959b5fada91bfcf34287"
+};
+
+        // Initialiser Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const itemsRef = database.ref('articles');
+
+        const input = document.getElementById('item-input');
+        const listeUI = document.getElementById('liste-courses');
+
+        // 2. AJOUTER UN ARTICLE DANS LE CLOUD
+        function ajouterArticle() {
+            const texte = input.value.trim();
+            if (texte === "") return;
+
+            // On envoie l'objet à Firebase, il crée un ID unique automatiquement
+            itemsRef.push({
+                nom: texte,
+                coche: false
+            });
+
+            input.value = "";
+        }
+
+        input.addEventListener('keypress', (e) => { if (e.key === 'Enter') ajouterArticle(); });
+
+        // 3. ÉCOUTER LES CHANGEMENTS EN TEMPS RÉEL
+        // Dès qu'un téléphone ajoute/modifie/supprime, cette fonction se déclenche partout
+        itemsRef.on('value', (snapshot) => {
+            listeUI.innerHTML = ""; // On vide l'affichage
+            const données = snapshot.val();
+            
+            if (données) {
+                // On transforme l'objet Firebase en tableau pour pouvoir l'afficher
+                Object.keys(données).forEach(id => {
+                    const article = données[id];
+                    creerElementDOM(id, article.nom, article.coche);
+                });
+            }
+        });
+
+        // Fonction pour créer une ligne dans le téléphone
+        function creerElementDOM(id, nom, coche) {
+            const li = document.createElement('li');
+            if (coche) li.classList.add('checked');
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = coche;
+            
+            // Quand on coche, on met à jour Firebase (et ça mettra à jour l'autre téléphone)
+            checkbox.addEventListener('change', () => {
+                database.ref('articles/' + id).update({ coche: checkbox.checked });
+            });
+
+            const texteSpan = document.createElement('span');
+            texteSpan.textContent = " " + nom;
+            texteSpan.style.marginLeft = "10px";
+
+            // Bouton pour supprimer l'article définitivement
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = "X";
+            deleteBtn.className = "delete-btn";
+            deleteBtn.onclick = () => database.ref('articles/' + id).remove();
+
+            li.appendChild(checkbox);
+            li.appendChild(texteSpan);
+            li.appendChild(deleteBtn);
+            listeUI.appendChild(li);
+        }
+
+        // 4. FONCTION DE TRI (Local)
+        function trierListe() {
+            const elements = Array.from(listeUI.children);
+            elements.sort((a, b) => {
+                const aCoche = a.classList.contains('checked');
+                const bCoche = b.classList.contains('checked');
+                return aCoche - bCoche;
+            });
+            listeUI.innerHTML = "";
+            elements.forEach(el => listeUI.appendChild(el));
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "appId": "com.votrenom.listecourses",
+  "appName": "Liste Courses",
+  "webDir": ".",
+  "bundledWebRuntime": false
+}
