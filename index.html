@@ -5,19 +5,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Notre Liste de Courses Synchro</title>
     <style>
-        body { font-family: Arial, sans-serif; max-width: 400px; margin: 30px auto; padding: 20px; background-color: #f5f5f5; }
-        h2 { text-align: center; color: #333; }
-        .input-container { display: flex; gap: 10px; margin-bottom: 20px; }
-        input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; }
-        button { padding: 10px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; }
-        button:hover { background-color: #218838; }
-        #btn-trier { width: 100%; background-color: #007bff; margin-bottom: 20px; }
-        #btn-trier:hover { background-color: #0069d9; }
-        ul { list-style: none; padding: 0; }
-        li { display: flex; align-items: center; padding: 10px; background-color: white; margin-bottom: 8px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
-        .checked { background-color: #e9ecef; color: #adb5bd; text-decoration: line-through; }
-        .delete-btn { margin-left: auto; background-color: #dc3545; padding: 5px 10px; font-size: 12px; }
-        .delete-btn:hover { background-color: #c82333; }
+        body { 
+            font-family: Arial, sans-serif; 
+            max-width: 400px; 
+            margin: 30px auto; 
+            padding: 20px; 
+            background-color: #f5f5f5; 
+        }
+        h2 { 
+            text-align: center; 
+            color: #333; 
+        }
+        .input-container { 
+            display: flex; 
+            gap: 10px; 
+            margin-bottom: 20px; 
+        }
+        input[type="text"] { 
+            flex: 1; 
+            padding: 10px; 
+            border: 1px solid #ccc; 
+            border-radius: 4px; 
+        }
+        button { 
+            padding: 10px 15px; 
+            background-color: #28a745; 
+            color: white; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+        }
+        button:hover { 
+            background-color: #218838; 
+        }
+        ul { 
+            list-style: none; 
+            padding: 0; 
+        }
+        li { 
+            display: flex; 
+            align-items: center; 
+            padding: 10px; 
+            background-color: white; 
+            margin-bottom: 8px; 
+            border-radius: 4px; 
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1); 
+        }
+        .checked { 
+            background-color: #e9ecef; 
+            color: #adb5bd; 
+            text-decoration: line-through; 
+        }
+        .delete-btn { 
+            margin-left: auto; 
+            background-color: #dc3545; 
+            padding: 5px 10px; 
+            font-size: 12px; 
+        }
+        .delete-btn:hover { 
+            background-color: #c82333; 
+        }
     </style>
 
     <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
@@ -32,8 +79,135 @@
         <button onclick="ajouterArticle()">Ajouter</button>
     </div>
 
-    <button id="btn-trier" onclick="trierListe()">🔄 Trier (Non cochés en haut)</button>
+    <ul id="liste-courses"></ul>
 
+    <script>
+        // 1. CONFIGURATION FIREBASE
+        const firebaseConfig = {
+  apiKey: "AIzaSyDiyeAPc8d0pAf7U_2wFDwzryByQQEj0rA",
+  authDomain: "courses-34c45.firebaseapp.com",
+  databaseURL: "https://courses-34c45-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "courses-34c45",
+  storageBucket: "courses-34c45.firebasestorage.app",
+  messagingSenderId: "88404454662",
+  appId: "1:88404454662:web:c242369bfa7077f5f34287"
+};
+
+        // Initialisation de Firebase
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        const itemsRef = database.ref('articles');
+
+        const input = document.getElementById('item-input');
+        const listeUI = document.getElementById('liste-courses');
+
+        // 2. LOGIQUE D'AJOUT ET GESTION DES DOUBLONS
+        function ajouterArticle() {
+            const texte = input.value.trim();
+            if (texte === "") return;
+
+            itemsRef.once('value', (snapshot) => {
+                const donnees = snapshot.val();
+                let articleExiste = false;
+                let idExistant = null;
+
+                if (donnees) {
+                    Object.keys(donnees).forEach(id => {
+                        if (donnees[id].nom.toLowerCase() === texte.toLowerCase()) {
+                            articleExiste = true;
+                            idExistant = id;
+                        }
+                    });
+                }
+
+                if (articleExiste) {
+                    database.ref('articles/' + idExistant).update({ coche: false });
+                } else {
+                    itemsRef.push({
+                        nom: texte,
+                        coche: false
+                    });
+                }
+            });
+
+            input.value = "";
+        }
+
+        // Touche Entrée du clavier mobile
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                ajouterArticle();
+            }
+        });
+
+        // 3. RÉCEPTION ET MISE À JOUR EN TEMPS RÉEL
+        itemsRef.on('value', (snapshot) => {
+            listeUI.innerHTML = ""; 
+            const donnees = snapshot.val();
+            
+            if (donnees) {
+                Object.keys(donnees).forEach(id => {
+                    const article = donnees[id];
+                    creerElementDOM(id, article.nom, article.coche);
+                });
+            }
+            // Tri automatique immédiat
+            trierListe(); 
+        });
+
+        // Fabrication visuelle d'une ligne d'article
+        function creerElementDOM(id, nom, coche) {
+            const li = document.createElement('li');
+            if (coche) li.classList.add('checked');
+
+            const checkbox = document.createElement('input');
+            checkbox.type = 'checkbox';
+            checkbox.checked = coche;
+            
+            checkbox.addEventListener('change', () => {
+                database.ref('articles/' + id).update({ coche: checkbox.checked });
+            });
+
+            const texteSpan = document.createElement('span');
+            texteSpan.textContent = " " + nom;
+            texteSpan.style.marginLeft = "10px";
+
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = "X";
+            deleteBtn.className = "delete-btn";
+            deleteBtn.onclick = () => database.ref('articles/' + id).remove();
+
+            li.appendChild(checkbox);
+            li.appendChild(texteSpan);
+            li.appendChild(deleteBtn);
+            listeUI.appendChild(li);
+        }
+
+        // 4. TRI DE L'ALPHABET ET DE L'ÉTAT COCHÉ
+        function trierListe() {
+            const elements = Array.from(listeUI.children);
+            
+            elements.sort((a, b) => {
+                const aCoche = a.classList.contains('checked');
+                const bCoche = b.classList.contains('checked');
+                
+                if (aCoche !== bCoche) {
+                    return aCoche - bCoche; 
+                }
+                
+                const texteA = a.querySelector('span').textContent.trim().toLowerCase();
+                const texteB = b.querySelector('span').textContent.trim().toLowerCase();
+                
+                return texteA.localeCompare(texteB);
+            });
+            
+            listeUI.innerHTML = "";
+            elements.forEach(el => listeUI.appendChild(el));
+        }
+    </script>
+</body>
+</html>
     <ul id="liste-courses"></ul>
 
     <script>
